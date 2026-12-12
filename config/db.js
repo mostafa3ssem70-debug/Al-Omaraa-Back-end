@@ -1,9 +1,9 @@
 const mongoose = require('mongoose');
 
-let isConnected = false;
+let connectionPromise = null;
 
-const connectDB = async() => {
-    if (isConnected && mongoose.connection.readyState === 1) {
+const connectDB = async () => {
+    if (mongoose.connection.readyState === 1) {
         return;
     }
 
@@ -12,16 +12,22 @@ const connectDB = async() => {
         throw new Error('MONGODB_URI غير معرّف في متغيرات البيئة');
     }
 
-    try {
-        const conn = await mongoose.connect(process.env.MONGODB_URI, {
-            serverSelectionTimeoutMS: 10000,
+    if (!connectionPromise) {
+        connectionPromise = mongoose.connect(process.env.MONGODB_URI, {
+            serverSelectionTimeoutMS: 8000,
+            socketTimeoutMS: 30000,
+            maxPoolSize: 10,
+        }).then((connection) => {
+            console.log(`MongoDB Connected: ${connection.connection.host}`);
+            return connection;
+        }).catch((error) => {
+            connectionPromise = null;
+            console.error('MongoDB connection error:', error.message);
+            throw error;
         });
-        isConnected = conn.connections[0].readyState === 1;
-        console.log(`MongoDB Connected: ${conn.connection.host}`);
-    } catch (error) {
-        console.error('MongoDB connection error:', error.message);
-        throw error;
     }
+
+    await connectionPromise;
 };
 
 module.exports = connectDB;

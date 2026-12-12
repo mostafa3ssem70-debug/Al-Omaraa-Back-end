@@ -9,13 +9,23 @@ const settingsRoutes = require('./routes/settingsRoutes');
 
 const app = express();
 
-// الاتصال بقاعدة بيانات MongoDB Atlas
-connectDB();
-
 // Middlewares
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+// ضمان اكتمال اتصال MongoDB قبل تنفيذ أي استعلام
+app.use(async (req, res, next) => {
+    try {
+        await connectDB();
+        next();
+    } catch (error) {
+        res.status(503).json({
+            message: 'تعذر الاتصال بقاعدة البيانات',
+            error: error.message,
+        });
+    }
+});
 
 // مسار فحص السيرفر
 app.get('/', (req, res) => {
