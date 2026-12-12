@@ -22,17 +22,20 @@ app.get('/', (req, res) => {
     res.status(200).json({ message: 'معرض الأمراء للسجاد API يعمل بنجاح' });
 });
 
-// المسارات الأساسية
+// ربط المسارات
 app.use('/api/auth', authRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/settings', settingsRoutes);
 
 // معالجة المسارات غير الموجودة (404)
 app.use((req, res) => {
-    res.status(404).json({ message: 'المسار غير موجود' });
+    res.status(404).json({
+        message: 'المسار غير موجود',
+        path: req.originalUrl,
+    });
 });
 
-// معالجة الأخطاء العامة (مثل أخطاء Multer أو السيرفر)
+// معالجة الأخطاء العامة
 app.use((err, req, res, next) => {
     console.error(err);
     res.status(err.status || 500).json({
