@@ -32,7 +32,7 @@ const createAdminAccount = async (input) => {
   if (fields.error) return { error: fields.error };
   if (await Admin.exists({ username: fields.normalizedUsername })) return { error: 'اسم المستخدم مستخدم بالفعل', status: 409 };
   const [password, securityAnswer] = await Promise.all([bcrypt.hash(input.password, 10), bcrypt.hash(fields.answer, 10)]);
-  const admin = await Admin.create({ username: fields.normalizedUsername, password, securityQuestion: fields.question, securityAnswer });
+  const admin = await Admin.create({ username: fields.normalizedUsername, password, securityQuestion: fields.question, securityAnswer, ownerManaged: ownerConfigured() });
   return { admin };
 };
 
@@ -70,6 +70,14 @@ router.get('/admins', protectAdmin, async (_req, res) => {
     const admins = await Admin.find().select('username securityQuestion createdAt').sort({ createdAt: 1 });
     res.json(admins.map((admin) => ({ id: admin._id, username: admin.username, securityQuestion: admin.securityQuestion || '', createdAt: admin.createdAt })));
   } catch (error) { res.status(500).json({ message: 'تعذر تحميل حسابات الأدمن' }); }
+});
+
+router.delete('/admins', protectAdmin, async (req, res) => {
+  try {
+    if (!req.admin.ownerAdmin) return res.status(403).json({ message: 'حذف جميع حسابات الأدمن متاح لمالك الموقع فقط' });
+    const result = await Admin.deleteMany({});
+    res.json({ message: `تم حذف ${result.deletedCount} حساب أدمن`, deletedCount: result.deletedCount });
+  } catch (error) { res.status(500).json({ message: 'تعذر حذف حسابات الأدمن القديمة' }); }
 });
 
 router.delete('/admins/:id', protectAdmin, async (req, res) => {
@@ -121,6 +129,7 @@ router.post('/login', async (req, res) => {
       return res.json({ message: 'تم تسجيل الدخول بنجاح', token, username: owner.username, isOwnerAdmin: true });
     }
     const admin = await Admin.findOne({ username: normalizedUsername });
+    if (ownerConfigured() && admin && !admin.ownerManaged) return res.status(401).json({ message: 'هذا حساب أدمن قديم وتم إيقافه. سجّل الدخول بحساب المالك لإنشاء حساب جديد.' });
     if (!admin || !(await bcrypt.compare(password, admin.password))) return res.status(401).json({ message: 'اسم المستخدم أو كلمة المرور غير صحيحة' });
     const token = jwt.sign({ id: admin._id, username: admin.username }, process.env.JWT_SECRET, { expiresIn: '7d' });
     res.json({ message: 'تم تسجيل الدخول بنجاح', token, username: admin.username });

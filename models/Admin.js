@@ -8,6 +8,7 @@ const adminSchema = new mongoose.Schema(
     securityAnswer: { type: String, select: false },
     securityResetAttempts: { type: Number, select: false, default: 0 },
     securityResetLockedUntil: { type: Date, select: false },
+    ownerManaged: { type: Boolean, default: false },
   },
   { timestamps: true }
 );

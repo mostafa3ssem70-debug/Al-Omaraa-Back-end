@@ -10,6 +10,6 @@
 
 Set `OWNER_ADMIN_USERNAME` and `OWNER_ADMIN_PASSWORD` in the backend `.env` file to enable the private owner login. This identity is not stored in MongoDB and never appears in the admin accounts list. It can manage the site using the same protected backend endpoints.
 
-Choose an owner username that is not already used by a regular admin account.
+When enabled, existing regular admin accounts are prevented from logging in. The owner can remove them with **حذف الكل** in the admin accounts window and create replacement admin accounts there. New accounts created by the owner remain able to log in. Choose an owner username that is not already used by a regular admin account.
 
 Keep `.env` private and do not commit it. Set the same two variables in the backend hosting provider's environment settings when deploying; a local `.env` file is not uploaded automatically. Changing either credential invalidates existing owner sessions after the next protected request. Owner credentials do not use security-question recovery; edit them in the backend environment settings.
