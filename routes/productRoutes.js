@@ -51,7 +51,11 @@ router.get('/:id', async(req, res) => {
 // إضافة منتج جديد (أدمن فقط + رفع صور إلى Cloudinary)
 router.post('/', protectAdmin, upload.array('images', 6), async(req, res) => {
     try {
-        const { title, description, sizes, category, price, isSpecialOffer } = req.body;
+        const { title, code, description, sizes, sizePrices, category, price, isSpecialOffer } = req.body;
+
+        if (!title || !description || !code?.trim()) {
+            return res.status(400).json({ message: 'يرجى إدخال اسم المنتج ووصفه وكوده' });
+        }
 
         if (!req.files || req.files.length === 0) {
             return res.status(400).json({ message: 'يرجى رفع صورة واحدة على الأقل' });
@@ -69,15 +73,35 @@ router.post('/', protectAdmin, upload.array('images', 6), async(req, res) => {
             .filter(Boolean);
 
         const specialFlag = isSpecialOffer === true || isSpecialOffer === 'true';
+        let parsedSizePrices = [];
+        if (!specialFlag && sizePrices) {
+            try {
+                parsedSizePrices = JSON.parse(sizePrices);
+            } catch {
+                return res.status(400).json({ message: 'بيانات أسعار المقاسات غير صحيحة' });
+            }
+            if (!Array.isArray(parsedSizePrices) || parsedSizePrices.some(({ size, price: itemPrice }) =>
+                !size || itemPrice === '' || !Number.isFinite(Number(itemPrice)) || Number(itemPrice) < 0
+            )) {
+                return res.status(400).json({ message: 'يرجى إدخال سعر صحيح لكل مقاس' });
+            }
+            parsedSizePrices = parsedSizePrices.map(({ size, price: itemPrice }) => ({ size: String(size).trim(), price: Number(itemPrice) }));
+        }
         const numericPrice =
             price !== undefined && price !== '' && price !== null ? Number(price) : null;
 
-        const finalSpecialOffer = specialFlag || numericPrice === null;
+        if (numericPrice !== null && (!Number.isFinite(numericPrice) || numericPrice < 0)) {
+            return res.status(400).json({ message: 'السعر يجب أن يكون رقماً موجباً' });
+        }
+
+        const finalSpecialOffer = specialFlag || (numericPrice === null && parsedSizePrices.length === 0);
 
         const product = await Product.create({
             title,
+            code: code.trim(),
             description,
             sizes: parsedSizes.length ? parsedSizes : ['مقاس قياسي'],
+            sizePrices: finalSpecialOffer ? [] : parsedSizePrices,
             category: category || 'مودرن',
             price: finalSpecialOffer ? null : numericPrice,
             isSpecialOffer: finalSpecialOffer,
@@ -96,9 +120,13 @@ router.put('/:id', protectAdmin, upload.array('images', 6), async(req, res) => {
         const product = await Product.findById(req.params.id);
         if (!product) return res.status(404).json({ message: 'المنتج غير موجود' });
 
-        const { title, description, sizes, category, price, isSpecialOffer } = req.body;
+        const { title, code, description, sizes, sizePrices, category, price, isSpecialOffer } = req.body;
 
         if (title !== undefined) product.title = title;
+        if (code !== undefined) {
+            if (!code.trim()) return res.status(400).json({ message: 'يرجى إدخال كود المنتج' });
+            product.code = code.trim();
+        }
         if (description !== undefined) product.description = description;
         if (category !== undefined) product.category = category;
 
@@ -117,7 +145,11 @@ router.put('/:id', protectAdmin, upload.array('images', 6), async(req, res) => {
             if (specialFlag) {
                 product.price = null;
             } else if (price !== undefined && price !== '' && price !== null) {
-                product.price = Number(price);
+                const numericPrice = Number(price);
+                if (!Number.isFinite(numericPrice) || numericPrice < 0) {
+                    return res.status(400).json({ message: 'السعر يجب أن يكون رقماً موجباً' });
+                }
+                product.price = numericPrice;
             }
         } else if (price !== undefined) {
             if (price === '' || price === null) {
@@ -127,6 +159,26 @@ router.put('/:id', protectAdmin, upload.array('images', 6), async(req, res) => {
                 product.price = Number(price);
                 product.isSpecialOffer = false;
             }
+        }
+
+        if (sizePrices !== undefined) {
+            if (product.isSpecialOffer) {
+                product.sizePrices = [];
+            } else {
+                try {
+                    const parsed = JSON.parse(sizePrices);
+                    if (!Array.isArray(parsed) || parsed.some(({ size, price: itemPrice }) =>
+                        !size || itemPrice === '' || !Number.isFinite(Number(itemPrice)) || Number(itemPrice) < 0
+                    )) {
+                        return res.status(400).json({ message: 'يرجى إدخال سعر صحيح لكل مقاس' });
+                    }
+                    product.sizePrices = parsed.map(({ size, price: itemPrice }) => ({ size: String(size).trim(), price: Number(itemPrice) }));
+                } catch {
+                    return res.status(400).json({ message: 'بيانات أسعار المقاسات غير صحيحة' });
+                }
+            }
+        } else if (product.isSpecialOffer) {
+            product.sizePrices = [];
         }
 
         if (req.files && req.files.length > 0) {

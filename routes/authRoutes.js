@@ -13,12 +13,20 @@ router.post('/setup', async (req, res) => {
     }
 
     const { username, password } = req.body;
+    const normalizedUsername = typeof username === 'string' ? username.trim() : '';
+    const normalizedPassword = typeof password === 'string' ? password : '';
     if (!username || !password) {
       return res.status(400).json({ message: 'يرجى إرسال username و password' });
     }
+    if (normalizedUsername.length < 3) {
+      return res.status(400).json({ message: 'اسم المستخدم يجب أن يكون 3 أحرف على الأقل' });
+    }
+    if (normalizedPassword.length < 8) {
+      return res.status(400).json({ message: 'كلمة المرور يجب أن تكون 8 أحرف على الأقل' });
+    }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
-    const admin = await Admin.create({ username, password: hashedPassword });
+    const hashedPassword = await bcrypt.hash(normalizedPassword, 10);
+    const admin = await Admin.create({ username: normalizedUsername, password: hashedPassword });
 
     res.status(201).json({
       message: 'تم إنشاء حساب الأدمن بنجاح',
@@ -33,7 +41,14 @@ router.post('/setup', async (req, res) => {
 router.post('/login', async (req, res) => {
   try {
     const { username, password } = req.body;
-    const admin = await Admin.findOne({ username });
+    if (!process.env.JWT_SECRET) {
+      return res.status(500).json({ message: 'JWT_SECRET غير معرّف في متغيرات البيئة' });
+    }
+    const normalizedUsername = typeof username === 'string' ? username.trim() : '';
+    if (!normalizedUsername || typeof password !== 'string') {
+      return res.status(400).json({ message: 'يرجى إرسال اسم المستخدم وكلمة المرور' });
+    }
+    const admin = await Admin.findOne({ username: normalizedUsername });
 
     if (!admin || !(await bcrypt.compare(password, admin.password))) {
       return res.status(401).json({ message: 'اسم المستخدم أو كلمة المرور غير صحيحة' });
