@@ -4,6 +4,7 @@ const Product = require('../models/Product');
 const cloudinary = require('../config/cloudinary');
 const upload = require('../middleware/uploadMiddleware');
 const protectAdmin = require('../middleware/authMiddleware');
+const MAX_PRODUCT_IMAGES = 40;
 
 const uploadBufferToCloudinary = (buffer) => {
     return new Promise((resolve, reject) => {
@@ -49,7 +50,7 @@ router.get('/:id', async(req, res) => {
 });
 
 // إضافة منتج جديد (أدمن فقط + رفع صور إلى Cloudinary)
-router.post('/', protectAdmin, upload.array('images', 6), async(req, res) => {
+router.post('/', protectAdmin, upload.array('images', MAX_PRODUCT_IMAGES), async(req, res) => {
     try {
         const { title, code, description, sizes, sizePrices, category, price, isSpecialOffer } = req.body;
 
@@ -115,7 +116,7 @@ router.post('/', protectAdmin, upload.array('images', 6), async(req, res) => {
 });
 
 // تعديل منتج (أدمن فقط)
-router.put('/:id', protectAdmin, upload.array('images', 6), async(req, res) => {
+router.put('/:id', protectAdmin, upload.array('images', MAX_PRODUCT_IMAGES), async(req, res) => {
     try {
         const product = await Product.findById(req.params.id);
         if (!product) return res.status(404).json({ message: 'المنتج غير موجود' });
@@ -193,6 +194,10 @@ router.put('/:id', protectAdmin, upload.array('images', 6), async(req, res) => {
                 return res.status(400).json({ message: 'قائمة الصور الحالية غير صحيحة' });
             }
             retainedImages = requestedImages;
+        }
+
+        if (retainedImages.length + (req.files?.length || 0) > MAX_PRODUCT_IMAGES) {
+            return res.status(400).json({ message: `A product can have at most ${MAX_PRODUCT_IMAGES} images.` });
         }
 
         let uploadedUrls = [];
