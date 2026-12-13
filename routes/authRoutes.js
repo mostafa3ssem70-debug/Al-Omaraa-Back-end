@@ -5,15 +5,23 @@ const jwt = require('jsonwebtoken');
 const Admin = require('../models/Admin');
 const protectAdmin = require('../middleware/authMiddleware');
 
-const normalizePhone = (phone) => typeof phone === 'string' ? phone.replace(/[\s()-]/g, '') : '';
-const isValidPhone = (phone) => /^\+[1-9]\d{7,14}$/.test(phone);
+const normalizePhone = (phone) => {
+  if (typeof phone !== 'string') return '';
+  let normalized = phone.replace(/[\s()-]/g, '');
+  if (normalized.startsWith('00')) normalized = `+${normalized.slice(2)}`;
+  if (/^0[1][0125]\d{8}$/.test(normalized)) normalized = `+20${normalized.slice(1)}`;
+  else if (/^1[0125]\d{8}$/.test(normalized)) normalized = `+20${normalized}`;
+  else if (/^20[1][0125]\d{8}$/.test(normalized)) normalized = `+${normalized}`;
+  return normalized;
+};
+const isValidPhone = (phone) => /^\+201[0125]\d{8}$/.test(phone);
 const isTwilioConfigured = () => Boolean(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_VERIFY_SERVICE_SID);
 
 const validateAccountFields = ({ username, phone, password }) => {
   const normalizedUsername = typeof username === 'string' ? username.trim() : '';
   const normalizedPhone = normalizePhone(phone);
   if (normalizedUsername.length < 3) return { error: 'اسم المستخدم يجب أن يكون 3 أحرف على الأقل' };
-  if (!isValidPhone(normalizedPhone)) return { error: 'أدخل رقمًا دوليًا صحيحًا، مثل +2010xxxxxxxx' };
+  if (!isValidPhone(normalizedPhone)) return { error: 'أدخل رقم موبايل مصري صحيحًا، مثل 01012345678' };
   if (typeof password !== 'string' || password.length < 8) return { error: 'كلمة المرور يجب أن تكون 8 أحرف على الأقل' };
   return { normalizedUsername, normalizedPhone };
 };
@@ -120,7 +128,7 @@ router.post('/admins', protectAdmin, async (req, res) => {
 router.put('/phone', protectAdmin, async (req, res) => {
   try {
     const phone = normalizePhone(req.body?.phone);
-    if (!isValidPhone(phone)) return res.status(400).json({ message: 'أدخل رقمًا دوليًا صحيحًا، مثل +2010xxxxxxxx' });
+    if (!isValidPhone(phone)) return res.status(400).json({ message: 'أدخل رقم موبايل مصري صحيحًا، مثل 01012345678' });
     const duplicate = await Admin.exists({ phone, _id: { $ne: req.admin.id } });
     if (duplicate) return res.status(409).json({ message: 'رقم الهاتف مسجل لحساب آخر' });
     const admin = await Admin.findByIdAndUpdate(req.admin.id, { phone }, { new: true, runValidators: true });

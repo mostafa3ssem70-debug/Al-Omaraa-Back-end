@@ -1,7 +1,7 @@
 # Admin accounts and SMS password recovery
 
 - The first admin account can be created once from the admin sign-in screen. Further admin accounts can only be created by a signed-in admin.
-- Admin accounts require a username, international phone number, and password. Enter phone numbers in E.164 format, for example `+2010xxxxxxxx`.
+- Admin accounts require a username, Egyptian mobile number, and password. Enter a local number such as `01012345678`; the backend normalizes it to `+201012345678` for Twilio.
 - Password recovery sends a verification code by SMS using Twilio Verify. Configure these backend environment variables locally and in the backend deployment:
 
 ```env
