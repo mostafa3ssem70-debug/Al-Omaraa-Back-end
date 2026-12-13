@@ -3,9 +3,11 @@ const mongoose = require('mongoose');
 const adminSchema = new mongoose.Schema(
   {
     username: { type: String, required: true, unique: true, trim: true },
-    phone: { type: String, trim: true, default: '' },
     password: { type: String, required: true },
-    passwordResetRequestedAt: { type: Date, select: false },
+    securityQuestion: { type: String, trim: true, default: '' },
+    securityAnswer: { type: String, select: false },
+    securityResetAttempts: { type: Number, select: false, default: 0 },
+    securityResetLockedUntil: { type: Date, select: false },
   },
   { timestamps: true }
 );
