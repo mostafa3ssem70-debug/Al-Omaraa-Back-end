@@ -1,13 +1,15 @@
-# Admin accounts and password recovery
+# Admin accounts and SMS password recovery
 
 - The first admin account can be created once from the admin sign-in screen. Further admin accounts can only be created by a signed-in admin.
-- Admin accounts require a username, email address, and password. Existing admins can add their recovery email from **Admin accounts** in the dashboard.
-- Password recovery sends a one-time reset link through Resend. Configure these backend environment variables locally and in the backend deployment:
+- Admin accounts require a username, international phone number, and password. Enter phone numbers in E.164 format, for example `+2010xxxxxxxx`.
+- Password recovery sends a verification code by SMS using Twilio Verify. Configure these backend environment variables locally and in the backend deployment:
 
 ```env
-RESEND_API_KEY=your_resend_api_key
-EMAIL_FROM=Store Admin <verified-sender@example.com>
-FRONTEND_URL=https://your-store-frontend.example.com
+TWILIO_ACCOUNT_SID=your_twilio_account_sid
+TWILIO_AUTH_TOKEN=your_twilio_auth_token
+TWILIO_VERIFY_SERVICE_SID=your_verify_service_sid
 ```
 
-The sender domain must be verified with Resend. Keep these values on the backend; never add the email API key to frontend environment variables. Reset links expire after 30 minutes.
+Create and enable an SMS Verify service in Twilio. Keep these credentials on the backend; never add them to frontend environment variables. Verification codes are managed by Twilio and expire according to the Verify service settings. The backend also limits repeat code requests for the same account to one per minute.
+
+Admins created before phone numbers were added must sign in once and save their phone number under **Admin accounts** before SMS recovery can be used.
