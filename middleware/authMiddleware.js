@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
+const Admin = require('../models/Admin');
 
-const protectAdmin = (req, res, next) => {
+const protectAdmin = async (req, res, next) => {
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -13,6 +14,9 @@ const protectAdmin = (req, res, next) => {
       return res.status(500).json({ message: 'JWT_SECRET غير معرّف في متغيرات البيئة' });
     }
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    if (!decoded.id || !(await Admin.exists({ _id: decoded.id }))) {
+      return res.status(401).json({ message: 'حساب الأدمن غير موجود أو تم حذفه. سجّل الدخول بحساب آخر.' });
+    }
     req.admin = decoded;
     next();
   } catch (error) {

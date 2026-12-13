@@ -55,6 +55,24 @@ router.post('/admins', protectAdmin, async (req, res) => {
   }
 });
 
+router.get('/admins', protectAdmin, async (_req, res) => {
+  try {
+    const admins = await Admin.find().select('username securityQuestion createdAt').sort({ createdAt: 1 });
+    res.json(admins.map((admin) => ({ id: admin._id, username: admin.username, securityQuestion: admin.securityQuestion || '', createdAt: admin.createdAt })));
+  } catch (error) { res.status(500).json({ message: 'تعذر تحميل حسابات الأدمن' }); }
+});
+
+router.delete('/admins/:id', protectAdmin, async (req, res) => {
+  try {
+    if (String(req.admin.id) === req.params.id) return res.status(400).json({ message: 'لا يمكنك حذف الحساب الذي تستخدمه حاليًا' });
+    const admin = await Admin.findById(req.params.id);
+    if (!admin) return res.status(404).json({ message: 'حساب الأدمن غير موجود' });
+    if (await Admin.countDocuments() <= 1) return res.status(400).json({ message: 'لا يمكن حذف آخر حساب أدمن' });
+    await admin.deleteOne();
+    res.json({ message: 'تم حذف حساب الأدمن' });
+  } catch (error) { res.status(500).json({ message: 'تعذر حذف حساب الأدمن' }); }
+});
+
 router.get('/me', protectAdmin, async (req, res) => {
   try {
     const admin = await Admin.findById(req.admin.id).select('username securityQuestion');
