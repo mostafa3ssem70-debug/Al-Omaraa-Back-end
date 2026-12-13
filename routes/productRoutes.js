@@ -120,7 +120,7 @@ router.put('/:id', protectAdmin, upload.array('images', 6), async(req, res) => {
         const product = await Product.findById(req.params.id);
         if (!product) return res.status(404).json({ message: 'المنتج غير موجود' });
 
-        const { title, code, description, sizes, sizePrices, category, price, isSpecialOffer } = req.body;
+        const { title, code, description, sizes, sizePrices, category, price, isSpecialOffer, existingImages } = req.body;
 
         if (title !== undefined) product.title = title;
         if (code !== undefined) {
@@ -181,12 +181,34 @@ router.put('/:id', protectAdmin, upload.array('images', 6), async(req, res) => {
             product.sizePrices = [];
         }
 
+        let retainedImages = product.images;
+        if (existingImages !== undefined) {
+            let requestedImages;
+            try {
+                requestedImages = JSON.parse(existingImages);
+            } catch {
+                return res.status(400).json({ message: 'قائمة الصور الحالية غير صحيحة' });
+            }
+            if (!Array.isArray(requestedImages) || requestedImages.some((image) => !product.images.includes(image))) {
+                return res.status(400).json({ message: 'قائمة الصور الحالية غير صحيحة' });
+            }
+            retainedImages = requestedImages;
+        }
+
+        let uploadedUrls = [];
         if (req.files && req.files.length > 0) {
-            const uploadedUrls = await Promise.all(
+            uploadedUrls = await Promise.all(
                 req.files.map((file) => uploadBufferToCloudinary(file.buffer))
             );
-            product.images = [...product.images, ...uploadedUrls];
         }
+
+        const updatedImages = existingImages === undefined
+            ? [...product.images, ...uploadedUrls]
+            : [...retainedImages, ...uploadedUrls];
+        if (updatedImages.length === 0) {
+            return res.status(400).json({ message: 'يجب الاحتفاظ بصورة واحدة على الأقل أو رفع صورة جديدة' });
+        }
+        product.images = updatedImages;
 
         await product.save();
         res.json({ message: 'تم تحديث المنتج بنجاح', product });
